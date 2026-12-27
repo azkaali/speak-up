@@ -6,7 +6,47 @@ import { newProgress, status } from '../lesson/engine.ts';
 import type { Progress, Status } from '../lesson/engine.ts';
 import { Button, color, font } from '../ui.tsx';
 
-type Props = { progress: Progress; onChange: (p: Progress) => void; onExit: () => void };
+type Props = {
+  progress: Progress;
+  onChange: (p: Progress) => void;
+  onExit: () => void;
+  onLetters: () => void;
+};
+
+/** Returns whether the microphone is now on. */
+async function setMic(on: boolean, { progress, onChange }: Pick<Props, 'progress' | 'onChange'>) {
+  const granted =
+    on && (await requestRecordingPermissionsAsync().catch(() => ({ granted: false }))).granted;
+  onChange({ ...progress, micEnabled: granted, micAsked: progress.micAsked || granted || !on });
+  return granted;
+}
+
+/** Shown before the first story, so the microphone isn't hidden in settings. */
+export function MicSetup(props: Pick<Props, 'progress' | 'onChange' | 'onExit'> & { onReady: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [denied, setDenied] = useState(false);
+  if (!open) return <Gate onPass={() => setOpen(true)} onExit={props.onExit} />;
+
+  async function choose(on: boolean) {
+    const granted = await setMic(on, props);
+    if (on && !granted) setDenied(true);
+    else props.onReady();
+  }
+  return (
+    <View style={styles.gate}>
+      <Text style={styles.heading}>Can Mano listen?</Text>
+      <Text style={styles.body}>
+        Your child speaks, and Mano the cat copies them in a funny voice. Each recording stays on this
+        device and is deleted straight after.
+      </Text>
+      {denied && (
+        <Text style={styles.body}>Microphone access is blocked. Allow it in your device settings, then try again.</Text>
+      )}
+      <Button label="Turn on microphone" onPress={() => choose(true)} />
+      <Button label="Play without it" tone="card" onPress={() => choose(false)} />
+    </View>
+  );
+}
 
 export function Parent(props: Props) {
   const [open, setOpen] = useState(false);
@@ -54,20 +94,16 @@ const STATUS_TEXT: Record<Status, string> = {
   'not-started': 'Not started',
 };
 
-function Report({ progress, onChange, onExit }: Props) {
+function Report({ progress, onChange, onExit, onLetters }: Props) {
   const [denied, setDenied] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const { sessions, reading, timesSpoken } = progress;
+  const { sessions, reading, timesSpoken, phrases } = progress;
   const week = sessions.filter((s) => s.startedAt > Date.now() - 7 * 24 * 60 * 60 * 1000);
   const minutes = Math.round(week.reduce((sum, s) => sum + s.seconds, 0) / 60);
 
   async function toggleMic(on: boolean) {
-    if (on) {
-      const { granted } = await requestRecordingPermissionsAsync().catch(() => ({ granted: false }));
-      setDenied(!granted);
-      if (!granted) return;
-    }
-    onChange({ ...progress, micEnabled: on });
+    const granted = await setMic(on, { progress, onChange });
+    setDenied(on && !granted);
   }
 
   return (
@@ -79,6 +115,13 @@ function Report({ progress, onChange, onExit }: Props) {
           : `Last 7 days: ${week.length} ${week.length === 1 ? 'lesson' : 'lessons'}, ${
               minutes < 1 ? 'under a minute' : `${minutes} min`
             } in total.`}
+      </Text>
+
+      <Text style={styles.subheading}>Said out loud with Mano</Text>
+      <Text style={styles.body}>
+        {Object.keys(phrases).length === 0
+          ? 'Nothing yet. Phrases appear here after a story.'
+          : Object.entries(phrases).map(([text, n]) => `${text} (${n})`).join('   ')}
       </Text>
 
       <Text style={styles.subheading}>Letter sounds</Text>
@@ -95,6 +138,8 @@ function Report({ progress, onChange, onExit }: Props) {
           );
         })}
       </View>
+
+      <Button label="Practise letters" tone="card" onPress={onLetters} />
 
       <Text style={styles.subheading}>Reading and speaking</Text>
       <Text style={styles.body}>

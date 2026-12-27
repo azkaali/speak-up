@@ -1,8 +1,8 @@
 # speak-up
 
-An app that helps 5–7 year olds start reading English, with instructions in Urdu. Children hear letter sounds, build and read short words, and practise saying them aloud. Everything stays on the device: no accounts, no server.
+An app that helps 5–7 year olds start reading English, with instructions in Urdu. Children talk to Mano the cat: they say a word, she copies their voice, and the story moves on. Letter-sound practice is in the parent area. Everything stays on the device: no accounts, no server.
 
-**Not ready for children yet.** Letter sounds currently use text-to-speech, which gets single sounds wrong, and the Urdu is an unchecked draft.
+**Not ready for children yet.** Mano's voice and the letter sounds currently use text-to-speech, which gets single sounds wrong, and the Urdu is an unchecked draft.
 
 ## Run it
 
@@ -15,6 +15,8 @@ npm run typecheck
 
 ## Where things are
 
+- `src/story/script.ts`: Mano's lines and the story
+- `src/story/voice.ts`: notices when a child starts and stops talking (not what they said)
 - `src/lesson/content.ts`: sounds, words, pictures and Urdu prompts
 - `src/lesson/engine.ts`: what comes next, and when a new sound unlocks
 - `src/audio/recordings.ts`: where to add human recordings

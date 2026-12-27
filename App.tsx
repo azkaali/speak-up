@@ -9,15 +9,16 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { deleteLeftoverVoice } from './src/audio/childVoice';
 import type { Progress } from './src/lesson/engine.ts';
 import { Home } from './src/screens/Home.tsx';
-import { Parent } from './src/screens/Parent.tsx';
+import { MicSetup, Parent } from './src/screens/Parent.tsx';
 import { Session } from './src/screens/Session.tsx';
+import { StoryScreen } from './src/story/StoryScreen.tsx';
 import { loadProgress, saveProgress } from './src/storage.ts';
 import { color } from './src/ui.tsx';
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({ Andika_400Regular, Andika_700Bold });
   const [progress, setProgress] = useState<Progress | null>(null);
-  const [screen, setScreen] = useState<'home' | 'session' | 'parent'>('home');
+  const [screen, setScreen] = useState<'home' | 'story' | 'mic' | 'session' | 'parent'>('home');
 
   useEffect(() => {
     deleteLeftoverVoice();
@@ -32,19 +33,44 @@ export default function App() {
 
   const home = () => setScreen('home');
   const ready = progress && (fontsLoaded || fontError);
+  if (ready && (screen === 'home' || screen === 'story')) {
+    return (
+      <SafeAreaProvider>
+        <StatusBar style="dark" />
+        {screen === 'home' ? (
+          <Home
+            onStart={() => setScreen(progress.micAsked ? 'story' : 'mic')}
+            onParent={() => setScreen('parent')}
+          />
+        ) : (
+          <StoryScreen progress={progress} onChange={change} onExit={home} />
+        )}
+      </SafeAreaProvider>
+    );
+  }
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.page}>
         <StatusBar style="dark" />
         <View style={styles.column}>
-          {ready && screen === 'home' && (
-            <Home onStart={() => setScreen('session')} onParent={() => setScreen('parent')} />
+          {ready && screen === 'mic' && (
+            <MicSetup
+              progress={progress}
+              onChange={change}
+              onExit={home}
+              onReady={() => setScreen('story')}
+            />
           )}
           {ready && screen === 'session' && (
             <Session progress={progress} onChange={change} onExit={home} />
           )}
           {ready && screen === 'parent' && (
-            <Parent progress={progress} onChange={change} onExit={home} />
+            <Parent
+              progress={progress}
+              onChange={change}
+              onExit={home}
+              onLetters={() => setScreen('session')}
+            />
           )}
         </View>
       </SafeAreaView>

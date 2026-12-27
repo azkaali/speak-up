@@ -1,26 +1,40 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useRef } from 'react';
+import { Animated, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Courtyard } from '../story/Courtyard.tsx';
+import { Mano } from '../story/Mano.tsx';
 import { Button, color, font } from '../ui.tsx';
 
 export function Home({ onStart, onParent }: { onStart: () => void; onParent: () => void }) {
+  const day = useRef(new Animated.Value(0)).current;
+  const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   return (
     <View style={styles.fill}>
-      <View style={styles.middle}>
+      <Courtyard night={day} />
+      <View style={[styles.mano, { bottom: (height * 118) / 640, transform: [{ scale: Math.min(1.15, height / 640) * 0.92 }] }]}>
+        <Mano mood="happy" talking={false} />
+      </View>
+      <View style={[styles.top, { paddingTop: insets.top + 16 }]}>
+        <Button label="Parents · والدین" tone="card" onPress={onParent} style={styles.parents} />
         <Text style={styles.title}>Speak Up</Text>
-        <Button label="Start lesson" onPress={onStart} style={styles.start}>
+      </View>
+      <View style={[styles.bottom, { paddingBottom: insets.bottom + 14 }]}>
+        <Button label="Play" onPress={onStart} style={styles.start}>
           <Text style={styles.icon}>▶</Text>
         </Button>
-        <Text style={styles.urdu}>شروع کرو</Text>
       </View>
-      <Button label="For parents · والدین کے لیے" tone="card" onPress={onParent} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  middle: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 28 },
-  title: { fontFamily: font.bold, fontSize: 48, lineHeight: 72, color: color.ink },
-  start: { width: 180, height: 180, borderRadius: 90 },
-  icon: { fontSize: 72, color: color.ink, marginLeft: 12 },
-  urdu: { fontSize: 32, lineHeight: 60, color: color.ink },
+  fill: { flex: 1, overflow: 'hidden' },
+  top: { paddingHorizontal: 16, gap: 20 },
+  parents: { alignSelf: 'flex-end' },
+  title: { fontFamily: font.bold, fontSize: 54, lineHeight: 80, color: color.ink, textAlign: 'center' },
+  mano: { position: 'absolute', alignSelf: 'center', transformOrigin: 'bottom' },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
+  start: { width: 104, height: 104, borderRadius: 52, paddingHorizontal: 0 },
+  icon: { fontSize: 44, lineHeight: 56, color: color.ink, marginLeft: 8 },
 });

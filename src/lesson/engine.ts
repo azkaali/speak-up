@@ -19,8 +19,12 @@ export type Progress = {
   reading: { right: number; total: number };
   timesSpoken: number;
   sessions: SessionRecord[];
+  /** How many times each English phrase was spoken in a story. */
+  phrases: Record<string, number>;
   /** Off until a parent turns it on. */
   micEnabled: boolean;
+  /** A parent has already chosen whether to allow the microphone. */
+  micAsked: boolean;
 };
 
 export type Exercise =
@@ -40,7 +44,9 @@ export function newProgress(): Progress {
     reading: { right: 0, total: 0 },
     timesSpoken: 0,
     sessions: [],
+    phrases: {},
     micEnabled: false,
+    micAsked: false,
   };
 }
 

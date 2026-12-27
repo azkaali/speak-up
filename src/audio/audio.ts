@@ -3,25 +3,38 @@ import type { AudioSource } from 'expo-audio';
 import * as Speech from 'expo-speech';
 import { PROMPTS, SOUNDS } from '../lesson/content.ts';
 import type { PromptId, SoundId } from '../lesson/content.ts';
-import { promptRecordings, soundRecordings, wordRecordings } from './recordings.ts';
+import { LINES } from '../story/script.ts';
+import type { LineId } from '../story/script.ts';
+import {
+  englishRecordings, lineRecordings, promptRecordings, soundRecordings, wordRecordings,
+} from './recordings.ts';
 
-export type Clip = { sound: SoundId } | { word: string } | { prompt: PromptId } | { uri: string };
+export type Clip =
+  | { sound: SoundId }
+  | { word: string }
+  | { prompt: PromptId }
+  | { line: LineId }
+  | { english: string }
+  | { uri: string; rate?: number };
 
 /** Moves on if a device never reports that playback finished. */
 const TIMEOUT_MS = 8000;
 
 let current = 0;
 let stopCurrent: (() => void) | null = null;
-let urduVoice: Promise<boolean> | null = null;
+/** Languages this device can speak, as two-letter codes. */
+let languages: string[] = [];
 
-function hasUrduVoice(): Promise<boolean> {
-  urduVoice ??= Speech.getAvailableVoicesAsync()
-    .then((voices) => voices.some((v) => v.language.toLowerCase().startsWith('ur')))
-    .catch(() => false);
-  return urduVoice;
+async function canSpeak(code: 'ur' | 'hi'): Promise<boolean> {
+  // Some devices report no voices at first, so an empty answer is asked again.
+  if (!languages.length) {
+    const voices = await Speech.getAvailableVoicesAsync().catch(() => []);
+    languages = voices.map((v) => v.language.slice(0, 2).toLowerCase());
+  }
+  return languages.includes(code);
 }
 
-function playFile(source: AudioSource): Promise<void> {
+function playFile(source: AudioSource, rate = 1): Promise<void> {
   return new Promise((resolve) => {
     const player = createAudioPlayer(source);
     let finished = false;
@@ -39,11 +52,15 @@ function playFile(source: AudioSource): Promise<void> {
       if (s.didJustFinish) finish();
     });
     stopCurrent = finish;
+    if (rate !== 1) {
+      player.shouldCorrectPitch = false;
+      player.setPlaybackRate(rate);
+    }
     player.play();
   });
 }
 
-function speak(text: string, language: string): Promise<void> {
+function speak(text: string, language: string, pitch = 1, rate = 0.8): Promise<void> {
   return new Promise((resolve) => {
     let finished = false;
     const finish = () => {
@@ -57,12 +74,30 @@ function speak(text: string, language: string): Promise<void> {
       finish();
       Speech.stop();
     };
-    Speech.speak(text, { language, rate: 0.8, onDone: finish, onStopped: finish, onError: finish });
+    Speech.speak(text, { language, pitch, rate, onDone: finish, onStopped: finish, onError: finish });
   });
 }
 
+async function playLine(id: LineId): Promise<void> {
+  const file = lineRecordings[id];
+  if (file) return playFile(file);
+  const mine = current;
+  const urdu = await canSpeak('ur');
+  const hindi = !urdu && (await canSpeak('hi'));
+  if (mine !== current) return;
+  if (urdu) return speak(LINES[id].ur, 'ur-PK', 1.3, 0.95);
+  if (hindi) return speak(LINES[id].hi, 'hi-IN', 1.3, 0.95);
+  // No suitable voice: leave the words on screen long enough for a grown-up to read.
+  await new Promise((r) => setTimeout(r, 2500));
+}
+
 async function playClip(clip: Clip): Promise<void> {
-  if ('uri' in clip) return playFile({ uri: clip.uri });
+  if ('uri' in clip) return playFile({ uri: clip.uri }, clip.rate);
+  if ('line' in clip) return playLine(clip.line);
+  if ('english' in clip) {
+    const file = englishRecordings[clip.english];
+    return file ? playFile(file) : speak(clip.english, 'en-US', 1.3);
+  }
   if ('sound' in clip) {
     const file = soundRecordings[clip.sound];
     return file
@@ -76,7 +111,7 @@ async function playClip(clip: Clip): Promise<void> {
   const file = promptRecordings[clip.prompt];
   if (file) return playFile(file);
   // Without an Urdu voice, stay silent: the prompt is still shown on screen.
-  if (await hasUrduVoice()) return speak(PROMPTS[clip.prompt], 'ur-PK');
+  if (await canSpeak('ur')) return speak(PROMPTS[clip.prompt], 'ur-PK');
 }
 
 export function stopAudio() {
